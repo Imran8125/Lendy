@@ -14,25 +14,11 @@
                 android:endX="108"
                 android:endY="108"
                 android:type="linear">
-                <item android:color="#0F172A" android:offset="0.0" />
-                <item android:color="#1E293B" android:offset="0.5" />
-                <item android:color="#0B132B" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Subtle glow circle -->
-    <path
-        android:pathData="M54,54m-42,0a42,42 0,1 1,84 0a42,42 0,1 1,-84 0">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="54"
-                android:startY="12"
-                android:endX="54"
-                android:endY="96"
-                android:type="linear">
-                <item android:color="#1E3A8A" android:offset="0.0" />
-                <item android:color="#0F172A" android:offset="1.0" />
+                <item android:color="#2196F3" android:offset="0.0" />
+                <item android:color="#1976D2" android:offset="0.4" />
+                <item android:color="#0D47A1" android:offset="1.0" />
             </gradient>
         </aapt:attr>
     </path>
 </vector>
+
