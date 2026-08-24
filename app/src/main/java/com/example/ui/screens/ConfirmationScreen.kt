@@ -1,13 +1,17 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,22 +26,18 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -53,22 +53,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.nlu.ParsedItem
-import com.example.nlu.ParsedPriceUpdate
 import com.example.ui.ConfirmationState
-import com.example.ui.theme.AlertRed
-import com.example.ui.theme.AlertRedLight
-import com.example.ui.theme.DueAmber
-import com.example.ui.theme.DueAmberDark
-import com.example.ui.theme.DueAmberLight
+import com.example.ui.theme.BgCanvas
+import com.example.ui.theme.BorderHeavy
+import com.example.ui.theme.DueRed
+import com.example.ui.theme.DueRedContainer
+import com.example.ui.theme.OnDueRedContainer
+import com.example.ui.theme.OnPrimary
+import com.example.ui.theme.OnPrimaryFixed
+import com.example.ui.theme.OnSurface
+import com.example.ui.theme.OnSurfaceVariant
 import com.example.ui.theme.PaidGreen
-import com.example.ui.theme.TealPrimary
+import com.example.ui.theme.PaidGreenContainer
+import com.example.ui.theme.Primary
+import com.example.ui.theme.PrimaryFixedDim
+import com.example.ui.theme.SurfaceContainer
+import com.example.ui.theme.SurfaceContainerHigh
+import com.example.ui.theme.SurfaceLowest
+import com.example.ui.theme.Tertiary
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -144,98 +154,109 @@ private fun TransactionConfirmationView(
     val hasUnresolvedPrices = data.items.any { (it.resolvedPrice ?: 0.0) <= 0.0 }
     val isConfirmEnabled = countdownSeconds <= 0 && !hasUnresolvedPrices && data.items.isNotEmpty()
 
+    // Countdown progress (3s countdown)
+    val progress = if (countdownSeconds > 0) (3 - countdownSeconds) / 3f else 1f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 300),
+        label = "autoFillProgress"
+    )
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        text = if (data.isEditingPriorEntry) "Correcting Sale — ${data.customerName}" else "Review & Confirm Sale",
-                        fontWeight = FontWeight.Bold,
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onDiscard, modifier = Modifier.testTag("discard_sale_button")) {
-                        Icon(Icons.Default.Close, contentDescription = "Discard")
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (data.isEditingPriorEntry) "Edit Sale" else "Confirm Sale",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp,
+                            color = OnSurface
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                navigationIcon = {
+                    IconButton(
+                        onClick = onDiscard,
+                        modifier = Modifier.testTag("discard_sale_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Close,
+                            contentDescription = "Close",
+                            tint = OnSurface,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                },
+                actions = {
+                    // Balancing spacer for center alignment
+                    Spacer(modifier = Modifier.size(48.dp))
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceContainer
+                ),
+                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
             )
         },
         bottomBar = {
-            Surface(
-                shadowElevation = 8.dp,
-                color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(width = 2.dp, color = BorderHeavy)
+                    .background(SurfaceLowest)
+                    .padding(18.dp)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    if (hasUnresolvedPrices) {
-                        Card(
-                            colors = CardDefaults.cardColors(containerColor = AlertRedLight),
-                            shape = RoundedCornerShape(8.dp),
+                // Confirm & Save heavy button
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(64.dp)
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = RoundedCornerShape(12.dp),
+                            spotColor = BorderHeavy
+                        )
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (isConfirmEnabled) Primary else Primary.copy(alpha = 0.5f))
+                        .clickable(enabled = isConfirmEnabled) { onConfirm() }
+                        .testTag("confirm_sale_button"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    // Auto-fill progress bar background if countdown active
+                    if (countdownSeconds > 0) {
+                        Box(
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 8.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = AlertRed,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(
-                                    text = "Tap highlighted items below to enter price before confirming.",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = AlertRed
-                                )
-                            }
-                        }
+                                .fillMaxHeight()
+                                .fillMaxWidth(animatedProgress)
+                                .align(Alignment.CenterStart)
+                                .background(Color(0x40FFFFFF))
+                        )
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        OutlinedButton(
-                            onClick = onDiscard,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(52.dp)
-                                .testTag("cancel_confirmation_button"),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Text("Discard", fontWeight = FontWeight.SemiBold)
-                        }
-
-                        Button(
-                            onClick = onConfirm,
-                            enabled = isConfirmEnabled,
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = TealPrimary,
-                                disabledContainerColor = MaterialTheme.colorScheme.outlineVariant
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .weight(1.6f)
-                                .height(52.dp)
-                                .testTag("confirm_sale_button")
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Check, contentDescription = null)
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = if (countdownSeconds > 0) "Confirm (${countdownSeconds}s)" else "Save Sale",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 16.sp
-                                )
-                            }
-                        }
+                        Icon(
+                            imageVector = Icons.Default.CheckCircle,
+                            contentDescription = null,
+                            tint = OnPrimary,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = if (countdownSeconds > 0) "Confirm & Save (${countdownSeconds}s)" else "Confirm & Save",
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.5.sp,
+                            color = OnPrimary
+                        )
                     }
                 }
             }
@@ -245,252 +266,302 @@ private fun TransactionConfirmationView(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .background(BgCanvas),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Customer Header Card
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
+            // Unresolved price warning banner
+            if (hasUnresolvedPrices) {
+                item {
+                    Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(10.dp))
+                            .background(DueRedContainer, RoundedCornerShape(10.dp))
+                            .padding(14.dp)
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer,
-                                modifier = Modifier.size(44.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Person,
-                                        contentDescription = null,
-                                        tint = TealPrimary,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(
-                                    text = "Customer Name",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Text(
-                                    text = data.customerName,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Default.Warning,
+                                contentDescription = null,
+                                tint = DueRed,
+                                modifier = Modifier.size(22.dp)
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = "Tap highlighted item below to enter price before confirming.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = OnDueRedContainer
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 1. Customer Card
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(18.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                text = "CUSTOMER",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.6.sp,
+                                color = OnSurfaceVariant
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = data.customerName,
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 22.sp,
+                                color = OnSurface
+                            )
                         }
 
-                        IconButton(
-                            onClick = { isEditingCustomerDialog = true },
-                            modifier = Modifier.testTag("edit_customer_name_button")
+                        Box(
+                            modifier = Modifier
+                                .size(44.dp)
+                                .background(SurfaceContainerHigh, CircleShape)
+                                .clickable { isEditingCustomerDialog = true }
+                                .testTag("edit_customer_name_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Edit,
-                                contentDescription = "Change customer",
-                                tint = TealPrimary
+                                contentDescription = "Edit Customer",
+                                tint = Primary,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                     }
                 }
             }
 
-            // Line Items Table Header
+            // 2. Line Items Card
             item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Items in Sale (${data.items.size})",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(
-                        onClick = { isAddingItemDialog = true },
-                        modifier = Modifier.testTag("add_item_to_sale_button")
-                    ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Item")
-                    }
-                }
-            }
-
-            // Line Item Rows
-            itemsIndexed(data.items) { index, item ->
-                val isMissingPrice = (item.resolvedPrice ?: 0.0) <= 0.0
-
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (isMissingPrice) AlertRedLight else MaterialTheme.colorScheme.surface
-                    ),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable { editingItemIndex = index }
-                        .testTag("sale_item_row_$index")
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(18.dp)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = item.product,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isMissingPrice) AlertRed else MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "${String.format(Locale.ROOT, "%.2f", item.quantity).removeSuffix(".00")} ${item.unit} × ₹${String.format(Locale.ROOT, "%.0f", item.resolvedPrice ?: 0.0)}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            if (isMissingPrice) {
-                                Text(
-                                    text = "⚠️ Missing Price - Tap to Set",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    fontWeight = FontWeight.Bold,
-                                    color = AlertRed
-                                )
-                            }
-                        }
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Text(
+                            text = "ITEMS",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            letterSpacing = 0.6.sp,
+                            color = OnSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
 
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = "₹${String.format(Locale.ROOT, "%.0f", item.lineTotal)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = if (isMissingPrice) AlertRed else MaterialTheme.colorScheme.onSurface
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            IconButton(
-                                onClick = { onRemoveItem(index) },
-                                modifier = Modifier.size(32.dp).testTag("delete_item_$index")
+                        data.items.forEachIndexed { index, item ->
+                            val isMissingPrice = (item.resolvedPrice ?: 0.0) <= 0.0
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { editingItemIndex = index }
+                                    .padding(vertical = 8.dp)
+                                    .testTag("sale_item_row_$index"),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Icon(
-                                    imageVector = Icons.Default.Delete,
-                                    contentDescription = "Delete Item",
-                                    tint = MaterialTheme.colorScheme.error,
-                                    modifier = Modifier.size(18.dp)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = item.product,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 16.sp,
+                                        color = if (isMissingPrice) DueRed else OnSurface
+                                    )
+                                    Text(
+                                        text = "${String.format(Locale.ROOT, "%.2f", item.quantity).removeSuffix(".00")} ${item.unit} × ₹${String.format(Locale.ROOT, "%.0f", item.resolvedPrice ?: 0.0)}",
+                                        fontSize = 13.sp,
+                                        color = OnSurfaceVariant
+                                    )
+                                    if (isMissingPrice) {
+                                        Text(
+                                            text = "⚠️ Price Missing - Tap to enter",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = DueRed
+                                        )
+                                    }
+                                }
+
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "₹${String.format(Locale.ROOT, "%.0f", item.lineTotal)}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 17.sp,
+                                        color = if (isMissingPrice) DueRed else OnSurface
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    IconButton(
+                                        onClick = { onRemoveItem(index) },
+                                        modifier = Modifier.size(28.dp).testTag("delete_item_$index")
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete",
+                                            tint = DueRed,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (index < data.items.size - 1) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(1.dp)
+                                        .background(Color(0xFFE5E7EB))
                                 )
                             }
-                        }
-                    }
-                }
-            }
-
-            // Totals Block
-            item {
-                Card(
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        // Subtotal
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(
-                                text = "Subtotal",
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "₹${String.format(Locale.ROOT, "%.0f", data.subtotal)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(10.dp))
-
-                        // Amount Paid (Tap to edit)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { isEditingPaidDialog = true }
-                                .padding(vertical = 4.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "Amount Paid Now",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Icon(
-                                    imageVector = Icons.Default.Edit,
-                                    contentDescription = "Edit Paid",
-                                    modifier = Modifier.size(16.dp),
-                                    tint = TealPrimary
-                                )
-                            }
-                            Text(
-                                text = "₹${String.format(Locale.ROOT, "%.0f", data.amountPaid)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = PaidGreen
-                            )
                         }
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        // Large Due Amount Banner
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (data.dueAmount > 0.01) DueAmberLight else MaterialTheme.colorScheme.primaryContainer,
-                            modifier = Modifier.fillMaxWidth()
+                        // + Add Item centered button
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isAddingItemDialog = true }
+                                .testTag("add_item_to_sale_button")
+                                .padding(vertical = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Remaining Due",
-                                    style = MaterialTheme.typography.titleMedium,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (data.dueAmount > 0.01) DueAmberDark else TealPrimary
-                                )
-                                Text(
-                                    text = "₹${String.format(Locale.ROOT, "%.0f", data.dueAmount)}",
-                                    style = MaterialTheme.typography.headlineLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 28.sp,
-                                    color = if (data.dueAmount > 0.01) DueAmber else TealPrimary
-                                )
-                            }
+                            Text(
+                                text = "+ Add Item",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                color = Primary
+                            )
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(24.dp)) }
+            // 3. Totals Block
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(18.dp)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        // Subtotal
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Subtotal",
+                                fontSize = 15.sp,
+                                color = OnSurfaceVariant
+                            )
+                            Text(
+                                text = "₹${String.format(Locale.ROOT, "%.0f", data.subtotal)}",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = OnSurface
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        // Paid Editable Input Row
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(width = 2.dp, color = Primary, shape = RoundedCornerShape(8.dp))
+                                .background(PrimaryFixedDim.copy(alpha = 0.2f), RoundedCornerShape(8.dp))
+                                .clickable { isEditingPaidDialog = true }
+                                .padding(horizontal = 14.dp, vertical = 10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        text = "Paid",
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = OnSurface
+                                    )
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Icon(
+                                        imageVector = Icons.Default.Edit,
+                                        contentDescription = "Edit Paid",
+                                        tint = Primary,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                }
+                                Text(
+                                    text = "₹${String.format(Locale.ROOT, "%.0f", data.amountPaid)}",
+                                    fontSize = 18.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Tertiary
+                                )
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        // Balance Due
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "BALANCE DUE",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                fontFamily = FontFamily.Monospace,
+                                letterSpacing = 0.6.sp,
+                                color = DueRed
+                            )
+                            Text(
+                                text = "₹${String.format(Locale.ROOT, "%.0f", data.dueAmount)}",
+                                fontSize = 28.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = DueRed
+                            )
+                        }
+                    }
+                }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(20.dp))
+            }
         }
     }
 
@@ -499,7 +570,7 @@ private fun TransactionConfirmationView(
         var tempName by remember { mutableStateOf(data.customerName) }
         AlertDialog(
             onDismissRequest = { isEditingCustomerDialog = false },
-            title = { Text("Edit Customer Name") },
+            title = { Text("Edit Customer Name", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = tempName,
@@ -537,7 +608,7 @@ private fun TransactionConfirmationView(
 
             AlertDialog(
                 onDismissRequest = { editingItemIndex = null },
-                title = { Text("Edit ${item.product}") },
+                title = { Text("Edit ${item.product}", fontWeight = FontWeight.Bold) },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         OutlinedTextField(
@@ -591,7 +662,7 @@ private fun TransactionConfirmationView(
 
         AlertDialog(
             onDismissRequest = { isAddingItemDialog = false },
-            title = { Text("Add Item to Sale") },
+            title = { Text("Add Item to Sale", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -651,7 +722,7 @@ private fun TransactionConfirmationView(
 
         AlertDialog(
             onDismissRequest = { isEditingPaidDialog = false },
-            title = { Text("Amount Paid Now") },
+            title = { Text("Amount Paid Now", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = tempPaid,
@@ -690,36 +761,45 @@ private fun PriceUpdateConfirmationView(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Review Price Updates", fontWeight = FontWeight.Bold) },
+                title = {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("Confirm Price Updates", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onDiscard) {
                         Icon(Icons.Default.Close, contentDescription = "Discard")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceContainer),
+                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
             )
         },
         bottomBar = {
-            Surface(shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
-                Row(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(width = 2.dp, color = BorderHeavy)
+                    .background(SurfaceLowest)
+                    .padding(18.dp)
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .height(64.dp)
+                        .shadow(elevation = 6.dp, shape = RoundedCornerShape(12.dp))
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(Primary, RoundedCornerShape(12.dp))
+                        .clickable { onConfirm() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    OutlinedButton(
-                        onClick = onDiscard,
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Text("Discard")
-                    }
-                    Button(
-                        onClick = onConfirm,
-                        enabled = countdownSeconds <= 0,
-                        colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
-                        modifier = Modifier.weight(1.5f).height(50.dp)
-                    ) {
-                        Text(if (countdownSeconds > 0) "Confirm (${countdownSeconds}s)" else "Save New Prices")
-                    }
+                    Text(
+                        text = if (countdownSeconds > 0) "Save New Prices (${countdownSeconds}s)" else "Save New Prices",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = OnPrimary
+                    )
                 }
             }
         }
@@ -728,28 +808,28 @@ private fun PriceUpdateConfirmationView(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
-                .padding(16.dp),
+                .background(BgCanvas),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
                 Text(
-                    text = "New prices will be set as active and appended to Price History.",
+                    text = "New prices will be saved to Price List and logged in Price History.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = OnSurfaceVariant
                 )
             }
 
             itemsIndexed(data.updates) { _, update ->
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(18.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -757,12 +837,14 @@ private fun PriceUpdateConfirmationView(
                             Text(
                                 text = update.product,
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 18.sp,
+                                color = OnSurface
                             )
                             Text(
                                 text = "Per ${update.unit}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                fontSize = 13.sp,
+                                color = OnSurfaceVariant
                             )
                         }
 
@@ -770,8 +852,8 @@ private fun PriceUpdateConfirmationView(
                             if (update.oldPrice != null) {
                                 Text(
                                     text = "₹${String.format(Locale.ROOT, "%.0f", update.oldPrice)}",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    fontSize = 16.sp,
+                                    color = OnSurfaceVariant,
                                     textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
@@ -779,15 +861,15 @@ private fun PriceUpdateConfirmationView(
                                     imageVector = Icons.Default.ArrowForward,
                                     contentDescription = null,
                                     modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = OnSurfaceVariant
                                 )
                                 Spacer(modifier = Modifier.width(8.dp))
                             }
                             Text(
                                 text = "₹${String.format(Locale.ROOT, "%.0f", update.price)}",
-                                style = MaterialTheme.typography.titleLarge,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TealPrimary
+                                color = Primary
                             )
                         }
                     }
@@ -808,36 +890,45 @@ private fun PaymentConfirmationView(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Confirm Payment Received", fontWeight = FontWeight.Bold) },
+                title = {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text("Confirm Payment", fontWeight = FontWeight.ExtraBold, fontSize = 22.sp)
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onDiscard) {
                         Icon(Icons.Default.Close, contentDescription = "Discard")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceContainer),
+                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
             )
         },
         bottomBar = {
-            Surface(shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
-                Row(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(width = 2.dp, color = BorderHeavy)
+                    .background(SurfaceLowest)
+                    .padding(18.dp)
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        .height(64.dp)
+                        .shadow(elevation = 6.dp, shape = RoundedCornerShape(12.dp))
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(Tertiary, RoundedCornerShape(12.dp))
+                        .clickable { onConfirm() },
+                    contentAlignment = Alignment.Center
                 ) {
-                    OutlinedButton(
-                        onClick = onDiscard,
-                        modifier = Modifier.weight(1f).height(50.dp)
-                    ) {
-                        Text("Discard")
-                    }
-                    Button(
-                        onClick = onConfirm,
-                        enabled = countdownSeconds <= 0,
-                        colors = ButtonDefaults.buttonColors(containerColor = PaidGreen),
-                        modifier = Modifier.weight(1.5f).height(50.dp)
-                    ) {
-                        Text(if (countdownSeconds > 0) "Confirm (${countdownSeconds}s)" else "Record Payment")
-                    }
+                    Text(
+                        text = if (countdownSeconds > 0) "Record Payment (${countdownSeconds}s)" else "Record Payment",
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = OnPrimary
+                    )
                 }
             }
         }
@@ -846,80 +937,93 @@ private fun PaymentConfirmationView(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
-                .padding(16.dp),
+                .background(BgCanvas)
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Card(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                    .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                    .padding(20.dp)
             ) {
-                Column(modifier = Modifier.padding(20.dp)) {
+                Column {
                     Text(
-                        text = "Customer",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "CUSTOMER",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 0.6.sp,
+                        color = OnSurfaceVariant
                     )
                     Text(
                         text = data.customerName,
-                        style = MaterialTheme.typography.headlineMedium,
-                        fontWeight = FontWeight.Bold
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontSize = 24.sp,
+                        color = OnSurface
                     )
+
+                    Spacer(modifier = Modifier.height(18.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Amount Received", fontSize = 16.sp, color = OnSurfaceVariant)
+                        Text(
+                            text = "+₹${String.format(Locale.ROOT, "%.0f", data.amount)}",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Tertiary
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(12.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("Previous Due", fontSize = 14.sp, color = OnSurfaceVariant)
+                        Text(
+                            text = "₹${String.format(Locale.ROOT, "%.0f", data.currentDueBalance)}",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = DueRed
+                        )
+                    }
 
                     Spacer(modifier = Modifier.height(16.dp))
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Amount Received", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            text = "+₹${String.format(Locale.ROOT, "%.0f", data.amount)}",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = PaidGreen
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text("Previous Due", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(
-                            text = "₹${String.format(Locale.ROOT, "%.0f", data.currentDueBalance)}",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = DueAmber
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = if (data.newRemainingDue > 0.01) DueAmberLight else MaterialTheme.colorScheme.primaryContainer,
-                        modifier = Modifier.fillMaxWidth()
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .border(width = 1.dp, color = BorderHeavy, shape = RoundedCornerShape(8.dp))
+                            .background(
+                                if (data.newRemainingDue > 0.01) DueRedContainer else PaidGreenContainer,
+                                RoundedCornerShape(8.dp)
+                            )
+                            .padding(14.dp)
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
                                 text = "New Remaining Due",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold
+                                fontWeight = FontWeight.Bold,
+                                color = if (data.newRemainingDue > 0.01) DueRed else Tertiary
                             )
                             Text(
                                 text = "₹${String.format(Locale.ROOT, "%.0f", data.newRemainingDue)}",
-                                style = MaterialTheme.typography.titleLarge,
+                                fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = if (data.newRemainingDue > 0.01) DueAmber else TealPrimary
+                                color = if (data.newRemainingDue > 0.01) DueRed else Tertiary
                             )
                         }
                     }

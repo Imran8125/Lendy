@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,23 +20,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Store
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -50,13 +48,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
 import com.example.security.AppLockManager
-import com.example.ui.theme.TealPrimary
+import com.example.ui.theme.BgCanvas
+import com.example.ui.theme.BorderHeavy
+import com.example.ui.theme.OnSurface
+import com.example.ui.theme.OnSurfaceVariant
+import com.example.ui.theme.Primary
+import com.example.ui.theme.SurfaceContainer
+import com.example.ui.theme.SurfaceLowest
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,13 +79,31 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Settings", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                title = {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Settings",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp,
+                            color = OnSurface
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
+                        Icon(
+                            imageVector = Icons.Default.Storefront,
+                            contentDescription = "Store",
+                            tint = Primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceContainer
+                ),
+                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
             )
         }
     ) { padding ->
@@ -88,101 +111,143 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background),
-            contentPadding = PaddingValues(16.dp),
+                .background(BgCanvas),
+            contentPadding = PaddingValues(18.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             // Store Profile Section
             item {
-                Text("Store Profile", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "STORE PROFILE",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp,
+                    color = OnSurfaceVariant
+                )
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
                         .clickable { isShopNameDialogVisible = true }
                         .testTag("shop_name_setting")
+                        .padding(18.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Store, contentDescription = null, tint = TealPrimary)
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Primary.copy(alpha = 0.12f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Store, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
                             Column {
-                                Text("Store Name", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text(currentShopName, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Store Name", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(currentShopName, style = MaterialTheme.typography.bodyMedium, color = OnSurfaceVariant)
                             }
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = OnSurfaceVariant)
                     }
                 }
             }
 
-            // Export Section (FR20)
+            // Export Section
             item {
-                Text("Export & Backup", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "BACKUP & EXPORT",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp,
+                    color = OnSurfaceVariant
+                )
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
                         .clickable { onExportLedger() }
                         .testTag("export_ledger_button")
+                        .padding(18.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.FileDownload, contentDescription = null, tint = TealPrimary)
-                            Spacer(modifier = Modifier.width(12.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Primary.copy(alpha = 0.12f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.FileDownload, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
                             Column {
-                                Text("Export Ledger (CSV / Excel)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                Text("Share customer balances and transactions", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Export Ledger (CSV / Excel)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Share customer balances and transactions", fontSize = 13.sp, color = OnSurfaceVariant)
                             }
                         }
-                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Icon(Icons.Default.ChevronRight, contentDescription = null, tint = OnSurfaceVariant)
                     }
                 }
             }
 
             // Security & App Lock Section
             item {
-                Text("Security", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "SECURITY",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp,
+                    color = OnSurfaceVariant
+                )
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(18.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                    Column {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(Icons.Default.Lock, contentDescription = null, tint = TealPrimary)
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(40.dp)
+                                        .background(Primary.copy(alpha = 0.12f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Default.Lock, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+                                }
+                                Spacer(modifier = Modifier.width(14.dp))
                                 Column {
-                                    Text("PIN App Lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("Protect ledger with 4-digit PIN", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text("PIN App Lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("Protect ledger with 4-digit PIN", fontSize = 13.sp, color = OnSurfaceVariant)
                                 }
                             }
                             Switch(
@@ -196,17 +261,17 @@ fun SettingsScreen(
                         }
 
                         if (isLockEnabled) {
-                            Spacer(modifier = Modifier.height(12.dp))
+                            Spacer(modifier = Modifier.height(14.dp))
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { isChangePinDialogVisible = true }
-                                    .padding(vertical = 8.dp),
+                                    .padding(vertical = 6.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text("Change 4-digit PIN", style = MaterialTheme.typography.bodyMedium, color = TealPrimary, fontWeight = FontWeight.SemiBold)
-                                Text("Default: 1234", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("Change 4-digit PIN", style = MaterialTheme.typography.bodyMedium, color = Primary, fontWeight = FontWeight.Bold)
+                                Text("Default: 1234", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariant)
                             }
                         }
                     }
@@ -215,28 +280,42 @@ fun SettingsScreen(
 
             // Voice & AI Engine Section
             item {
-                Text("Voice & AI Engine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "VOICE ENGINE",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp,
+                    color = OnSurfaceVariant
+                )
             }
 
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(18.dp)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = TealPrimary)
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text("Natural Language Parser", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                val hasApiKey = BuildConfig.GEMINI_API_KEY.isNotEmpty() && BuildConfig.GEMINI_API_KEY != "MY_GEMINI_API_KEY"
-                                Text(
-                                    text = if (hasApiKey) "Active: Online Gemini 3.5 Flash + Local Rule Engine" else "Active: Zero-Latency Local NLU Rule Engine",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .background(Primary.copy(alpha = 0.12f), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+                        }
+                        Spacer(modifier = Modifier.width(14.dp))
+                        Column {
+                            Text("Lendy NLU Engine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            val hasApiKey = BuildConfig.GEMINI_API_KEY.isNotEmpty() && BuildConfig.GEMINI_API_KEY != "MY_GEMINI_API_KEY"
+                            Text(
+                                text = if (hasApiKey) "Active: Online Gemini 2.5 Flash + Local Rule Engine" else "Active: Zero-Latency Local NLU Rule Engine",
+                                fontSize = 13.sp,
+                                color = OnSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -250,9 +329,13 @@ fun SettingsScreen(
                         .padding(vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("Lendy Voice Ledger v1.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
-                    Text("Built for Local Indian Kirana Shopkeepers", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Lendy v1.0", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold)
+                    Text("Voice Ledger for Kirana & Retail Shopkeepers", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariant)
                 }
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(60.dp))
             }
         }
     }
@@ -262,7 +345,7 @@ fun SettingsScreen(
         var tempName by remember { mutableStateOf(currentShopName) }
         AlertDialog(
             onDismissRequest = { isShopNameDialogVisible = false },
-            title = { Text("Update Shop Name") },
+            title = { Text("Update Shop Name", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = tempName,
@@ -296,7 +379,7 @@ fun SettingsScreen(
         var tempPin by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { isChangePinDialogVisible = false },
-            title = { Text("Set New 4-Digit PIN") },
+            title = { Text("Set New 4-Digit PIN", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = tempPin,

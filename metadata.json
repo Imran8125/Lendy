@@ -1,6 +1,6 @@
 {
   "name": "Lendy",
-  "description": "Voice-first credit and due ledger app for small shopkeepers to record transactions and track balances naturally.",
+  "description": "Voice-first credit and due ledger app for local shopkeepers to record sales, track balances, and update prices naturally.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

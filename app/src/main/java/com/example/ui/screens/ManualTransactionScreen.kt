@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,19 +26,15 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -49,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -56,9 +54,16 @@ import androidx.compose.ui.unit.sp
 import com.example.data.model.CustomerWithBalance
 import com.example.data.model.ProductWithCurrentPrice
 import com.example.nlu.ParsedItem
-import com.example.ui.theme.DueAmber
-import com.example.ui.theme.PaidGreen
-import com.example.ui.theme.TealPrimary
+import com.example.ui.theme.BgCanvas
+import com.example.ui.theme.BorderHeavy
+import com.example.ui.theme.DueRed
+import com.example.ui.theme.OnPrimary
+import com.example.ui.theme.OnSurface
+import com.example.ui.theme.OnSurfaceVariant
+import com.example.ui.theme.Primary
+import com.example.ui.theme.SurfaceContainer
+import com.example.ui.theme.SurfaceLowest
+import com.example.ui.theme.Tertiary
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -75,7 +80,6 @@ fun ManualTransactionScreen(
 
     val itemsList = remember {
         mutableStateListOf<ManualItemState>().apply {
-            // Default 1 empty item
             add(ManualItemState(productName = "Onion", quantity = 1.0, unit = "kg", unitPrice = 50.0))
         }
     }
@@ -87,44 +91,77 @@ fun ManualTransactionScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Manual Sale Entry", fontWeight = FontWeight.Bold) },
-                navigationIcon = {
-                    IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                title = {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Add Sale Entry",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp,
+                            color = OnSurface
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                navigationIcon = {
+                    IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Back",
+                            tint = Primary,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceContainer
+                ),
+                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
             )
         },
         bottomBar = {
-            Surface(shadowElevation = 8.dp, modifier = Modifier.fillMaxWidth()) {
-                Button(
-                    onClick = {
-                        val parsedItems = itemsList.filter { it.productName.isNotBlank() && it.unitPrice > 0 }.map {
-                            ParsedItem(
-                                rawText = "${it.quantity} ${it.unit} ${it.productName}",
-                                product = it.productName,
-                                quantity = it.quantity,
-                                unit = it.unit,
-                                resolvedPrice = it.unitPrice
-                            )
-                        }
-                        if (customerName.isNotBlank() && parsedItems.isNotEmpty()) {
-                            onSubmitToConfirmation(customerName.trim(), parsedItems, paid)
-                        }
-                    },
-                    enabled = customerName.isNotBlank() && itemsList.isNotEmpty() && itemsList.all { it.unitPrice > 0 },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = TealPrimary),
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(width = 2.dp, color = BorderHeavy)
+                    .background(SurfaceLowest)
+                    .padding(16.dp)
+            ) {
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp)
-                        .height(52.dp)
-                        .testTag("submit_manual_sale_button")
+                        .height(54.dp)
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(10.dp))
+                        .background(
+                            if (customerName.isNotBlank() && itemsList.isNotEmpty() && itemsList.all { it.unitPrice > 0 }) Primary else Primary.copy(alpha = 0.4f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable(enabled = customerName.isNotBlank() && itemsList.isNotEmpty() && itemsList.all { it.unitPrice > 0 }) {
+                            val parsedItems = itemsList.filter { it.productName.isNotBlank() && it.unitPrice > 0 }.map {
+                                ParsedItem(
+                                    rawText = "${it.quantity} ${it.unit} ${it.productName}",
+                                    product = it.productName,
+                                    quantity = it.quantity,
+                                    unit = it.unit,
+                                    resolvedPrice = it.unitPrice
+                                )
+                            }
+                            if (customerName.isNotBlank() && parsedItems.isNotEmpty()) {
+                                onSubmitToConfirmation(customerName.trim(), parsedItems, paid)
+                            }
+                        }
+                        .testTag("submit_manual_sale_button"),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text("Proceed to Confirm Sale", fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Icon(Icons.Default.ArrowForward, contentDescription = null)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = "Proceed to Confirm Sale",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            color = OnPrimary
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Icon(Icons.Default.ArrowForward, contentDescription = null, tint = OnPrimary)
+                    }
                 }
             }
         }
@@ -133,20 +170,28 @@ fun ManualTransactionScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+                .background(BgCanvas),
+            contentPadding = PaddingValues(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Customer Name Field with Quick Selector
+            // Customer Selector Card
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(16.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
-                        Text("Customer", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(modifier = Modifier.height(4.dp))
+                    Column {
+                        Text(
+                            text = "CUSTOMER",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontFamily = FontFamily.Monospace,
+                            color = OnSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
                         OutlinedTextField(
                             value = customerName,
                             onValueChange = { customerName = it },
@@ -157,23 +202,24 @@ fun ManualTransactionScreen(
                                 .testTag("manual_customer_input")
                         )
 
-                        // Suggestions Chips
                         if (customers.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(10.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 for (c in customers.take(4)) {
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant,
-                                        modifier = Modifier.clickable { customerName = c.customer.name }
+                                    Box(
+                                        modifier = Modifier
+                                            .border(width = 1.dp, color = BorderHeavy, shape = CircleShape)
+                                            .clickable { customerName = c.customer.name }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
                                     ) {
                                         Text(
                                             text = c.customer.name,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = OnSurface
                                         )
                                     }
                                 }
@@ -183,42 +229,55 @@ fun ManualTransactionScreen(
                 }
             }
 
-            // Items Section
+            // Items Header
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Items (${itemsList.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                    TextButton(
-                        onClick = {
-                            val defaultProd = products.firstOrNull()
-                            itemsList.add(
-                                ManualItemState(
-                                    productName = defaultProd?.product?.name ?: "Product",
-                                    quantity = 1.0,
-                                    unit = defaultProd?.unit ?: "kg",
-                                    unitPrice = defaultProd?.currentPrice ?: 50.0
+                    Text(
+                        text = "ITEMS (${itemsList.size})",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        color = OnSurfaceVariant
+                    )
+                    Box(
+                        modifier = Modifier
+                            .border(width = 1.dp, color = Primary, shape = CircleShape)
+                            .clickable {
+                                val defaultProd = products.firstOrNull()
+                                itemsList.add(
+                                    ManualItemState(
+                                        productName = defaultProd?.product?.name ?: "Product",
+                                        quantity = 1.0,
+                                        unit = defaultProd?.unit ?: "kg",
+                                        unitPrice = defaultProd?.currentPrice ?: 50.0
+                                    )
                                 )
-                            )
-                        },
-                        modifier = Modifier.testTag("manual_add_item_button")
+                            }
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                            .testTag("manual_add_item_button")
                     ) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Add Item")
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.Add, contentDescription = null, tint = Primary, modifier = Modifier.size(14.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text("Add Item", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Primary)
+                        }
                     }
                 }
             }
 
             itemsIndexed(itemsList) { index, item ->
-                Card(
-                    shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(14.dp)
                 ) {
-                    Column(modifier = Modifier.padding(12.dp)) {
+                    Column {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -239,35 +298,35 @@ fun ManualTransactionScreen(
                                 modifier = Modifier.weight(1f)
                             )
                             if (itemsList.size > 1) {
+                                Spacer(modifier = Modifier.width(8.dp))
                                 IconButton(onClick = { itemsList.removeAt(index) }) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = MaterialTheme.colorScheme.error)
+                                    Icon(Icons.Default.Delete, contentDescription = "Remove", tint = DueRed)
                                 }
                             }
                         }
 
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(10.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            // Quantity with +/- buttons
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 IconButton(
                                     onClick = {
                                         val newQty = (item.quantity - 0.5).coerceAtLeast(0.5)
                                         itemsList[index] = item.copy(quantity = newQty)
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Default.Remove, contentDescription = null)
+                                    Icon(Icons.Default.Remove, contentDescription = null, tint = OnSurface)
                                 }
 
                                 Text(
                                     text = "${String.format(Locale.ROOT, "%.2f", item.quantity).removeSuffix(".00")} ${item.unit}",
-                                    style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
+                                    fontSize = 14.sp,
                                     modifier = Modifier.padding(horizontal = 4.dp)
                                 )
 
@@ -275,13 +334,12 @@ fun ManualTransactionScreen(
                                     onClick = {
                                         itemsList[index] = item.copy(quantity = item.quantity + 0.5)
                                     },
-                                    modifier = Modifier.size(32.dp)
+                                    modifier = Modifier.size(34.dp)
                                 ) {
-                                    Icon(Icons.Default.Add, contentDescription = null)
+                                    Icon(Icons.Default.Add, contentDescription = null, tint = OnSurface)
                                 }
                             }
 
-                            // Price
                             OutlinedTextField(
                                 value = item.unitPrice.toString(),
                                 onValueChange = {
@@ -293,32 +351,33 @@ fun ManualTransactionScreen(
                                 modifier = Modifier.weight(1f)
                             )
 
-                            // Line Total
                             Text(
                                 text = "₹${String.format(Locale.ROOT, "%.0f", item.quantity * item.unitPrice)}",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = TealPrimary
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = Primary
                             )
                         }
                     }
                 }
             }
 
-            // Subtotal & Payment Paid Card
+            // Calculation Summary Card
             item {
-                Card(
-                    shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    modifier = Modifier.fillMaxWidth()
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+                        .background(SurfaceLowest, RoundedCornerShape(12.dp))
+                        .padding(16.dp)
                 ) {
-                    Column(modifier = Modifier.padding(14.dp)) {
+                    Column {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Subtotal", style = MaterialTheme.typography.bodyMedium)
-                            Text("₹${String.format(Locale.ROOT, "%.0f", subtotal)}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Subtotal", fontSize = 15.sp, color = OnSurfaceVariant)
+                            Text("₹${String.format(Locale.ROOT, "%,.0f", subtotal)}", fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -333,26 +392,26 @@ fun ManualTransactionScreen(
                                 .testTag("manual_paid_input")
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(12.dp))
 
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Balance Due", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Balance Due", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                             Text(
-                                text = "₹${String.format(Locale.ROOT, "%.0f", due)}",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = if (due > 0.01) DueAmber else PaidGreen
+                                text = "₹${String.format(Locale.ROOT, "%,.0f", due)}",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = if (due > 0.01) DueRed else Tertiary
                             )
                         }
                     }
                 }
             }
 
-            item { Spacer(modifier = Modifier.height(32.dp)) }
+            item { Spacer(modifier = Modifier.height(60.dp)) }
         }
     }
 }

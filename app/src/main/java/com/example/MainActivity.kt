@@ -30,6 +30,7 @@ import com.example.ui.AppScreen
 import com.example.ui.ConfirmationState
 import com.example.ui.LendyViewModel
 import com.example.ui.components.VoiceAssistantOverlay
+import com.example.ui.components.VoiceKhataBottomNav
 import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.ConfirmationScreen
 import com.example.ui.screens.CustomerDetailScreen
@@ -124,9 +125,26 @@ fun LendyApp(viewModel: LendyViewModel = viewModel()) {
         return
     }
 
+    val showBottomBar = confirmationState is ConfirmationState.None && (
+        currentScreen is AppScreen.Home ||
+        currentScreen is AppScreen.CustomersList ||
+        currentScreen is AppScreen.ProductsList ||
+        currentScreen is AppScreen.QuerySearch ||
+        currentScreen is AppScreen.Settings
+    )
+
     Scaffold(
         modifier = Modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        bottomBar = {
+            if (showBottomBar) {
+                VoiceKhataBottomNav(
+                    currentScreen = currentScreen,
+                    onNavigate = { viewModel.navigateTo(it) },
+                    onMicClick = requestVoiceCapture
+                )
+            }
+        }
     ) { innerPadding ->
         Box(
             modifier = Modifier

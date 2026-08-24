@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,24 +21,20 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Inventory2
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Sell
+import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -49,13 +46,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.model.ProductWithCurrentPrice
-import com.example.ui.theme.TealPrimary
+import com.example.ui.theme.BgCanvas
+import com.example.ui.theme.BorderHeavy
+import com.example.ui.theme.OnPrimary
+import com.example.ui.theme.OnSurface
+import com.example.ui.theme.OnSurfaceVariant
+import com.example.ui.theme.Primary
+import com.example.ui.theme.SurfaceContainer
+import com.example.ui.theme.SurfaceLowest
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -70,6 +76,7 @@ fun ProductsScreen(
     onBack: () -> Unit
 ) {
     var searchQuery by remember { mutableStateOf("") }
+    var isSearchOpen by remember { mutableStateOf(false) }
     var isAddProductDialogVisible by remember { mutableStateOf(false) }
     var editingProduct by remember { mutableStateOf<ProductWithCurrentPrice?>(null) }
 
@@ -81,71 +88,160 @@ fun ProductsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Product Price Catalog", fontWeight = FontWeight.Bold) },
+                title = {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        Text(
+                            text = "Products & Prices",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.ExtraBold,
+                            fontSize = 22.sp,
+                            color = OnSurface
+                        )
+                    }
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack, modifier = Modifier.testTag("back_button")) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(
+                            imageVector = Icons.Default.Storefront,
+                            contentDescription = "Store",
+                            tint = Primary,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
                 },
                 actions = {
                     IconButton(
-                        onClick = onVoiceUpdateClick,
-                        modifier = Modifier.testTag("voice_price_update_button")
+                        onClick = { isSearchOpen = !isSearchOpen },
+                        modifier = Modifier.testTag("toggle_search_button")
                     ) {
-                        Icon(Icons.Default.Mic, contentDescription = "Voice Price Update", tint = TealPrimary)
+                        Icon(
+                            imageVector = Icons.Default.Search,
+                            contentDescription = "Search",
+                            tint = Primary,
+                            modifier = Modifier.size(26.dp)
+                        )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = SurfaceContainer
+                ),
+                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
             )
         },
         floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = { isAddProductDialogVisible = true },
-                containerColor = TealPrimary,
-                contentColor = androidx.compose.ui.graphics.Color.White,
-                icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                text = { Text("New Product") },
-                modifier = Modifier.testTag("fab_add_product")
-            )
+            Box(
+                modifier = Modifier
+                    .padding(bottom = 70.dp, end = 4.dp)
+                    .size(68.dp)
+                    .shadow(elevation = 6.dp, shape = CircleShape, spotColor = Primary)
+                    .border(width = 2.dp, color = BorderHeavy, shape = CircleShape)
+                    .background(Primary, CircleShape)
+                    .clickable { isAddProductDialogVisible = true }
+                    .testTag("fab_add_product"),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Add,
+                    contentDescription = "New Product",
+                    tint = OnPrimary,
+                    modifier = Modifier.size(36.dp)
+                )
+            }
         }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
+                .background(BgCanvas)
         ) {
-            // Search Box
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                placeholder = { Text("Search product name...") },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+            if (isSearchOpen) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("Search product name...") },
+                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Primary) },
+                    singleLine = true,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 10.dp)
+                        .testTag("product_search_input")
+                )
+            }
+
+            // Subtitle info row
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .testTag("product_search_input")
-            )
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "${filteredProducts.size} ITEMS IN CATALOG",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.5.sp,
+                    color = OnSurfaceVariant
+                )
+
+                // Voice update shortcut pill
+                Box(
+                    modifier = Modifier
+                        .border(width = 1.dp, color = Primary, shape = CircleShape)
+                        .clickable { onVoiceUpdateClick() }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Default.Mic,
+                            contentDescription = null,
+                            tint = Primary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = "Voice Update",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Primary
+                        )
+                    }
+                }
+            }
 
             LazyColumn(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.fillMaxSize()
             ) {
                 if (filteredProducts.isEmpty()) {
                     item {
-                        Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                            Text("No products found.")
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(36.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No products found.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = OnSurfaceVariant
+                            )
                         }
                     }
                 } else {
                     items(filteredProducts) { item ->
-                        ProductPriceCard(
+                        ProductPriceItemCard(
                             productWithPrice = item,
                             onEditClick = { editingProduct = item }
                         )
                     }
+                }
+
+                item {
+                    Spacer(modifier = Modifier.height(100.dp))
                 }
             }
         }
@@ -158,7 +254,7 @@ fun ProductsScreen(
 
         AlertDialog(
             onDismissRequest = { editingProduct = null },
-            title = { Text("Update Price for ${item.product.name}") },
+            title = { Text("Update Price for ${item.product.name}", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -204,7 +300,7 @@ fun ProductsScreen(
 
         AlertDialog(
             onDismissRequest = { isAddProductDialogVisible = false },
-            title = { Text("Add New Product") },
+            title = { Text("Add New Product", fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
@@ -251,7 +347,7 @@ fun ProductsScreen(
 }
 
 @Composable
-private fun ProductPriceCard(
+private fun ProductPriceItemCard(
     productWithPrice: ProductWithCurrentPrice,
     onEditClick: () -> Unit
 ) {
@@ -261,53 +357,50 @@ private fun ProductPriceCard(
     val lastUpdated = productWithPrice.lastUpdated
     val lastUpdatedStr = if (lastUpdated != null && lastUpdated > 0) dateFormat.format(Date(lastUpdated)) else "Default"
 
-    Card(
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
+            .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
+            .background(SurfaceLowest, RoundedCornerShape(12.dp))
             .clickable { onEditClick() }
             .testTag("product_card_${prod.id}")
+            .padding(horizontal = 18.dp, vertical = 16.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
+            modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.weight(1f)
-            ) {
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                    modifier = Modifier.size(44.dp)
+            Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .background(Primary.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            imageVector = Icons.Default.Sell,
-                            contentDescription = null,
-                            tint = TealPrimary,
-                            modifier = Modifier.size(22.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.Inventory2,
+                        contentDescription = null,
+                        tint = Primary,
+                        modifier = Modifier.size(22.dp)
+                    )
                 }
 
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
 
                 Column {
                     Text(
                         text = prod.name,
-                        style = MaterialTheme.typography.titleMedium,
+                        style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
+                        fontSize = 18.sp,
+                        color = OnSurface
                     )
+                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = "Per ${productWithPrice.unit} • Updated $lastUpdatedStr",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontSize = 13.sp,
+                        color = OnSurfaceVariant
                     )
                 }
             }
@@ -316,26 +409,23 @@ private fun ProductPriceCard(
                 Column(horizontalAlignment = Alignment.End) {
                     Text(
                         text = if (price != null) "₹${String.format(Locale.ROOT, "%.0f", price)}" else "Not set",
-                        style = MaterialTheme.typography.titleLarge,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
-                        color = TealPrimary
+                        color = Primary
                     )
                     Text(
                         text = "per ${productWithPrice.unit}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        fontSize = 12.sp,
+                        color = OnSurfaceVariant
                     )
                 }
-                Spacer(modifier = Modifier.width(6.dp))
-                IconButton(onClick = onEditClick, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        imageVector = Icons.Default.Edit,
-                        contentDescription = "Edit Price",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.width(10.dp))
+                Icon(
+                    imageVector = Icons.Default.Edit,
+                    contentDescription = "Edit Price",
+                    tint = OnSurfaceVariant,
+                    modifier = Modifier.size(20.dp)
+                )
             }
         }
     }
