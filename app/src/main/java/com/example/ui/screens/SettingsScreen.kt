@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Store
 import androidx.compose.material.icons.filled.Storefront
@@ -51,9 +53,11 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.BuildConfig
+import com.example.nlu.InferenceConfig
 import com.example.security.AppLockManager
 import com.example.ui.theme.BgCanvas
 import com.example.ui.theme.BorderHeavy
@@ -71,10 +75,14 @@ fun SettingsScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("lendy_security_prefs", Context.MODE_PRIVATE) }
+
     var isLockEnabled by remember { mutableStateOf(appLockManager.isLockEnabled) }
     var isChangePinDialogVisible by remember { mutableStateOf(false) }
     var isShopNameDialogVisible by remember { mutableStateOf(false) }
+    var isApiKeyDialogVisible by remember { mutableStateOf(false) }
     var currentShopName by remember { mutableStateOf(appLockManager.shopName) }
+    var currentOpenRouterKey by remember { mutableStateOf(prefs.getString("openrouter_api_key", "") ?: "") }
 
     Scaffold(
         topBar = {
@@ -100,22 +108,20 @@ fun SettingsScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SurfaceContainer
-                ),
-                modifier = Modifier.border(width = 2.dp, color = BorderHeavy)
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = SurfaceContainer)
             )
-        }
-    ) { padding ->
+        },
+        containerColor = BgCanvas
+    ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding)
-                .background(BgCanvas),
-            contentPadding = PaddingValues(18.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(innerPadding)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            contentPadding = PaddingValues(top = 16.dp, bottom = 40.dp)
         ) {
-            // Store Profile Section
+            // Shop Details Section
             item {
                 Text(
                     text = "STORE PROFILE",
@@ -134,7 +140,6 @@ fun SettingsScreen(
                         .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
                         .background(SurfaceLowest, RoundedCornerShape(12.dp))
                         .clickable { isShopNameDialogVisible = true }
-                        .testTag("shop_name_setting")
                         .padding(18.dp)
                 ) {
                     Row(
@@ -153,7 +158,7 @@ fun SettingsScreen(
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column {
-                                Text("Store Name", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Shop Name", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                 Text(currentShopName, style = MaterialTheme.typography.bodyMedium, color = OnSurfaceVariant)
                             }
                         }
@@ -165,7 +170,7 @@ fun SettingsScreen(
             // Export Section
             item {
                 Text(
-                    text = "BACKUP & EXPORT",
+                    text = "DATA & BACKUP",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
@@ -181,7 +186,6 @@ fun SettingsScreen(
                         .border(width = 2.dp, color = BorderHeavy, shape = RoundedCornerShape(12.dp))
                         .background(SurfaceLowest, RoundedCornerShape(12.dp))
                         .clickable { onExportLedger() }
-                        .testTag("export_ledger_button")
                         .padding(18.dp)
                 ) {
                     Row(
@@ -200,8 +204,8 @@ fun SettingsScreen(
                             }
                             Spacer(modifier = Modifier.width(14.dp))
                             Column {
-                                Text("Export Ledger (CSV / Excel)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                Text("Share customer balances and transactions", fontSize = 13.sp, color = OnSurfaceVariant)
+                                Text("Export Ledger Statement", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text("Download formatted statement as text", style = MaterialTheme.typography.bodySmall, color = OnSurfaceVariant)
                             }
                         }
                         Icon(Icons.Default.ChevronRight, contentDescription = null, tint = OnSurfaceVariant)
@@ -209,7 +213,7 @@ fun SettingsScreen(
                 }
             }
 
-            // Security & App Lock Section
+            // Security PIN Lock Section
             item {
                 Text(
                     text = "SECURITY",
@@ -246,7 +250,7 @@ fun SettingsScreen(
                                 }
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column {
-                                    Text("PIN App Lock", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                    Text("App Lock PIN", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     Text("Protect ledger with 4-digit PIN", fontSize = 13.sp, color = OnSurfaceVariant)
                                 }
                             }
@@ -281,7 +285,7 @@ fun SettingsScreen(
             // Voice & AI Engine Section
             item {
                 Text(
-                    text = "VOICE ENGINE",
+                    text = "VOICE ENGINE & AI MODEL",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
@@ -298,22 +302,56 @@ fun SettingsScreen(
                         .background(SurfaceLowest, RoundedCornerShape(12.dp))
                         .padding(18.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(40.dp)
-                                .background(Primary.copy(alpha = 0.12f), CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(40.dp)
+                                    .background(Primary.copy(alpha = 0.12f), CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Default.Info, contentDescription = null, tint = Primary, modifier = Modifier.size(22.dp))
+                            }
+                            Spacer(modifier = Modifier.width(14.dp))
+                            Column {
+                                Text("Primary Model", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                Text(
+                                    text = InferenceConfig.MODEL_ID,
+                                    fontSize = 12.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    color = Primary,
+                                    fontWeight = FontWeight.Medium
+                                )
+                            }
                         }
-                        Spacer(modifier = Modifier.width(14.dp))
-                        Column {
-                            Text("Lendy NLU Engine", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                            val hasApiKey = BuildConfig.GEMINI_API_KEY.isNotEmpty() && BuildConfig.GEMINI_API_KEY != "MY_GEMINI_API_KEY"
+
+                        Spacer(modifier = Modifier.height(12.dp))
+
+                        Text(
+                            text = "Audio format: 16kHz 16-bit Mono WAV. Extraction engine returns strict structured JSON for sales, dues, payments, and price updates with offline fallback.",
+                            fontSize = 13.sp,
+                            color = OnSurfaceVariant,
+                            lineHeight = 18.sp
+                        )
+
+                        Spacer(modifier = Modifier.height(14.dp))
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { isApiKeyDialogVisible = true }
+                                .padding(vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Default.Key, contentDescription = null, tint = Primary, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Configure OpenRouter API Key", style = MaterialTheme.typography.bodyMedium, color = Primary, fontWeight = FontWeight.Bold)
+                            }
                             Text(
-                                text = if (hasApiKey) "Active: Online Gemini 2.5 Flash + Local Rule Engine" else "Active: Zero-Latency Local NLU Rule Engine",
-                                fontSize = 13.sp,
+                                text = if (currentOpenRouterKey.isNotBlank()) "Configured" else "Optional",
+                                style = MaterialTheme.typography.bodySmall,
                                 color = OnSurfaceVariant
                             )
                         }
@@ -405,6 +443,48 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { isChangePinDialogVisible = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    // Dialog: Configure OpenRouter API Key
+    if (isApiKeyDialogVisible) {
+        var tempKey by remember { mutableStateOf(currentOpenRouterKey) }
+        AlertDialog(
+            onDismissRequest = { isApiKeyDialogVisible = false },
+            title = { Text("OpenRouter API Key", fontWeight = FontWeight.Bold) },
+            text = {
+                Column {
+                    Text(
+                        "Enter your OpenRouter key to use ${InferenceConfig.MODEL_ID}. Fallbacks will activate automatically if left blank.",
+                        fontSize = 13.sp,
+                        color = OnSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = tempKey,
+                        onValueChange = { tempKey = it },
+                        label = { Text("API Key (sk-or-...)") },
+                        visualTransformation = PasswordVisualTransformation(),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val keyToSave = tempKey.trim()
+                        prefs.edit().putString("openrouter_api_key", keyToSave).apply()
+                        currentOpenRouterKey = keyToSave
+                        isApiKeyDialogVisible = false
+                    }
+                ) {
+                    Text("Save Key")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { isApiKeyDialogVisible = false }) { Text("Cancel") }
             }
         )
     }

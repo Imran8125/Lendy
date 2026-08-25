@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.app.Application
 import android.content.Context
+import android.util.Log
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.db.AppDatabase
@@ -11,17 +12,27 @@ import com.example.data.model.LedgerHistoryEntry
 import com.example.data.model.ProductWithCurrentPrice
 import com.example.data.model.QuickStats
 import com.example.data.model.TransactionItemEntity
-import com.example.data.model.TransactionWithDetails
 import com.example.data.repository.LendyRepository
 import com.example.export.LedgerExporter
+import com.example.nlu.AudioFormat
+import com.example.nlu.FailReason
 import com.example.nlu.GeminiNluProvider
+import com.example.nlu.InferenceConfig
 import com.example.nlu.InferenceProvider
-import com.example.nlu.NluIntent
+import com.example.nlu.IntentResult
+import com.example.nlu.OpenRouterNemotronOmniProvider
+import com.example.nlu.ParsedIntent
 import com.example.nlu.ParsedItem
 import com.example.nlu.ParsedPriceUpdate
+import com.example.nlu.PromptContext
 import com.example.nlu.QueryKind
+import com.example.nlu.RateLimitException
+import com.example.nlu.ResponseParser
 import com.example.nlu.RuleBasedNluProvider
 import com.example.security.AppLockManager
+import com.example.speech.AudioRecordState
+import com.example.speech.AudioRecorder
+import com.example.speech.VoiceCaptureState
 import com.example.speech.VoiceRecognizerHelper
 import com.example.speech.VoiceState
 import kotlinx.coroutines.Job
@@ -33,6 +44,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.IOException
 
 sealed interface AppScreen {
     data object Home : AppScreen
@@ -93,8 +105,8 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: LendyRepository
     val voiceRecognizer: VoiceRecognizerHelper
+    val audioRecorder: AudioRecorder
     val appLockManager: AppLockManager
-    private val inferenceProvider: InferenceProvider
 
     // App state
     private val _isAppLocked = MutableStateFlow(false)
@@ -121,7 +133,16 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
     private val _isVoiceOverlayOpen = MutableStateFlow(false)
     val isVoiceOverlayOpen: StateFlow<Boolean> = _isVoiceOverlayOpen.asStateFlow()
 
+    private val _activeProviderId = MutableStateFlow(InferenceConfig.MODEL_ID)
+    val activeProviderId: StateFlow<String> = _activeProviderId.asStateFlow()
+
     private var countdownJob: Job? = null
+    private var inFlightInference = false
+
+    // Pluggable inference providers
+    private val openRouterProvider = OpenRouterNemotronOmniProvider(application)
+    private val geminiProvider = GeminiNluProvider(application)
+    private val ruleBasedProvider = RuleBasedNluProvider()
 
     init {
         val db = AppDatabase.getDatabase(application, viewModelScope)
@@ -133,13 +154,26 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
             db.paymentDao()
         )
         voiceRecognizer = VoiceRecognizerHelper(application)
+        audioRecorder = AudioRecorder(application)
         appLockManager = AppLockManager(application)
         _isAppLocked.value = appLockManager.isLockEnabled
 
-        // Initialize Pluggable Inference Provider
-        inferenceProvider = GeminiNluProvider(fallbackProvider = RuleBasedNluProvider())
+        // Listen to audio recorder state
+        viewModelScope.launch {
+            audioRecorder.recordState.collect { recordState ->
+                when (recordState) {
+                    is AudioRecordState.Completed -> {
+                        processAudioRecording(recordState.wavBytes, recordState.durationMs)
+                    }
+                    is AudioRecordState.Error -> {
+                        voiceRecognizer.setError(recordState.message)
+                    }
+                    else -> {}
+                }
+            }
+        }
 
-        // Collect voice state changes
+        // Listen to voice speech recognizer state
         viewModelScope.launch {
             voiceRecognizer.voiceState.collect { state ->
                 if (state is VoiceState.Success) {
@@ -210,83 +244,212 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    // Voice Capture
+    // Voice Capture Controls
     fun openVoiceAssistant() {
         _isVoiceOverlayOpen.value = true
+        if (!voiceRecognizer.isNetworkAvailable()) {
+            // Friendly prompt if offline
+            Log.d("LendyVM", "Network offline, speech will use local fallback if available.")
+        }
         voiceRecognizer.startListening()
     }
 
     fun closeVoiceAssistant() {
         voiceRecognizer.stopListening()
+        audioRecorder.reset()
         _isVoiceOverlayOpen.value = false
         voiceRecognizer.reset()
+        inFlightInference = false
+    }
+
+    fun toggleAudioRecording() {
+        if (audioRecorder.isCurrentlyRecording) {
+            audioRecorder.stopRecording()
+        } else {
+            audioRecorder.startRecording(viewModelScope)
+        }
     }
 
     fun simulateVoiceCommand(text: String) {
-        _isVoiceOverlayOpen.value = false
         voiceRecognizer.simulateTranscript(text)
     }
 
-    // Core Transcript Processing & Intent Routing
-    fun processTranscript(transcript: String) {
-        viewModelScope.launch {
-            _isVoiceOverlayOpen.value = false
-            voiceRecognizer.stopListening()
+    /**
+     * Core Pipeline: Audio Bytes -> Cloud Inference -> ResponseParser -> Confirmation / Query
+     */
+    private fun processAudioRecording(audioBytes: ByteArray, durationMs: Long) {
+        if (inFlightInference) return
+        inFlightInference = true
 
+        viewModelScope.launch {
+            voiceRecognizer.setProcessing("Understanding audio...")
             val products = productsWithPrices.value
             val customers = repository.allCustomers.first()
+            val promptContext = PromptContext(products = products, recentCustomers = customers)
 
-            val intent = inferenceProvider.parseUtterance(transcript, products, customers)
+            try {
+                // Call OpenRouter audio chat completion
+                val rawJson = openRouterProvider.transcribeAndExtract(
+                    audioBytes = audioBytes,
+                    audioFormat = AudioFormat.WAV_16K_MONO,
+                    promptContext = promptContext
+                )
 
-            when (intent) {
-                is NluIntent.TransactionEntry -> {
-                    setupTransactionConfirmation(intent, products, customers)
+                handleRawJsonResponse(rawJson, rawTranscript = "Spoken Audio (${durationMs / 1000}s)", products, customers)
+            } catch (e: RateLimitException) {
+                Log.e("LendyVM", "Rate limited on OpenRouter: ${e.message}")
+                voiceRecognizer.setError("Too many requests — try again in a moment", isRateLimit = true)
+            } catch (e: IOException) {
+                Log.w("LendyVM", "OpenRouter audio inference failed: ${e.message}, falling back to Gemini")
+                try {
+                    val rawJson = geminiProvider.transcribeAndExtract(
+                        audioBytes = audioBytes,
+                        audioFormat = AudioFormat.WAV_16K_MONO,
+                        promptContext = promptContext
+                    )
+                    handleRawJsonResponse(rawJson, rawTranscript = "Spoken Audio", products, customers)
+                } catch (e2: Exception) {
+                    voiceRecognizer.setError("Didn't catch that — tap to try again.")
+                }
+            } catch (e: Exception) {
+                Log.e("LendyVM", "Voice capture exception: ${e.message}", e)
+                voiceRecognizer.setError("Didn't catch that — tap to try again.")
+            } finally {
+                inFlightInference = false
+            }
+        }
+    }
+
+    /**
+     * Core Pipeline: Text Transcript -> Inference Provider -> ResponseParser -> IntentResult
+     */
+    fun processTranscript(transcript: String) {
+        if (inFlightInference) return
+        inFlightInference = true
+
+        viewModelScope.launch {
+            voiceRecognizer.setProcessing("Understanding...")
+            val products = productsWithPrices.value
+            val customers = repository.allCustomers.first()
+            val promptContext = PromptContext(products = products, recentCustomers = customers)
+
+            try {
+                // Try OpenRouter first per spec, then Gemini, then Rule-based engine
+                val rawJson = try {
+                    openRouterProvider.extractFromText(transcript, promptContext)
+                } catch (e: RateLimitException) {
+                    throw e
+                } catch (e: Exception) {
+                    try {
+                        geminiProvider.extractFromText(transcript, promptContext)
+                    } catch (e2: Exception) {
+                        ruleBasedProvider.extractFromText(transcript, promptContext)
+                    }
                 }
 
-                is NluIntent.PriceUpdate -> {
-                    setupPriceUpdateConfirmation(intent)
-                }
+                handleRawJsonResponse(rawJson, rawTranscript = transcript, products, customers)
+            } catch (e: RateLimitException) {
+                voiceRecognizer.setError("Too many requests — try again in a moment", isRateLimit = true)
+            } catch (e: Exception) {
+                Log.e("LendyVM", "Transcript processing error: ${e.message}")
+                // Fallback to rule engine immediately
+                val fallbackJson = ruleBasedProvider.extractFromText(transcript, promptContext)
+                handleRawJsonResponse(fallbackJson, rawTranscript = transcript, products, customers)
+            } finally {
+                inFlightInference = false
+            }
+        }
+    }
 
-                is NluIntent.Payment -> {
-                    setupPaymentConfirmation(intent)
-                }
+    private suspend fun handleRawJsonResponse(
+        rawJson: String,
+        rawTranscript: String,
+        products: List<ProductWithCurrentPrice>,
+        customers: List<Customer>
+    ) {
+        val result = ResponseParser.parse(rawJson, rawTranscript)
 
-                is NluIntent.Query -> {
-                    handleQueryIntent(intent)
-                }
+        when (result) {
+            is IntentResult.Valid -> {
+                _isVoiceOverlayOpen.value = false
+                voiceRecognizer.reset()
+                routeParsedIntent(result.intent, products, customers)
+            }
 
-                is NluIntent.Correction -> {
-                    handleCorrectionIntent(intent)
-                }
+            is IntentResult.Partial -> {
+                _isVoiceOverlayOpen.value = false
+                voiceRecognizer.reset()
+                routeParsedIntent(result.intent, products, customers)
+            }
 
-                is NluIntent.Unknown -> {
-                    showSnackbar("Could not understand: \"$transcript\". Try tapping manual entry or speaking again.")
+            is IntentResult.Failed -> {
+                val errorMsg = when (result.reason) {
+                    FailReason.RATE_LIMITED -> "Too many requests — try again in a moment"
+                    FailReason.NO_SPEECH_DETECTED, FailReason.EMPTY_RESPONSE -> "Didn't hear anything, try again."
+                    FailReason.NETWORK_ERROR, FailReason.TIMEOUT -> "Network issue. Please check your connection."
+                    else -> "Didn't catch that — tap to try again."
                 }
+                voiceRecognizer.setError(errorMsg, isRateLimit = result.reason == FailReason.RATE_LIMITED)
+            }
+        }
+    }
+
+    private suspend fun routeParsedIntent(
+        intent: ParsedIntent,
+        products: List<ProductWithCurrentPrice>,
+        customers: List<Customer>
+    ) {
+        when (intent) {
+            is ParsedIntent.TransactionEntry -> {
+                setupTransactionConfirmation(intent, products, customers)
+            }
+
+            is ParsedIntent.PriceUpdate -> {
+                setupPriceUpdateConfirmation(intent, products)
+            }
+
+            is ParsedIntent.Payment -> {
+                setupPaymentConfirmation(intent)
+            }
+
+            is ParsedIntent.Query -> {
+                handleQueryIntent(intent)
+            }
+
+            is ParsedIntent.Correction -> {
+                handleCorrectionIntent(intent)
+            }
+
+            is ParsedIntent.Unknown -> {
+                showSnackbar("Could not understand utterance: \"${intent.rawTranscript}\"")
             }
         }
     }
 
     private fun setupTransactionConfirmation(
-        intent: NluIntent.TransactionEntry,
+        intent: ParsedIntent.TransactionEntry,
         products: List<ProductWithCurrentPrice>,
         customers: List<Customer>
     ) {
-        // Resolve prices and quantities
+        // Resolve prices, units, and products
         val resolvedItems = intent.items.map { item ->
             val matchedProd = products.find { it.product.name.equals(item.product, ignoreCase = true) }
             item.copy(
                 resolvedPrice = item.resolvedPrice ?: matchedProd?.currentPrice,
                 productId = item.productId ?: matchedProd?.product?.id,
-                unit = if (item.unit.isBlank()) matchedProd?.unit ?: "kg" else item.unit
+                unit = if (item.unit.isBlank()) matchedProd?.unit ?: "kg" else item.unit,
+                productUnmatched = (matchedProd == null && item.resolvedPrice == null)
             )
         }
 
         val subtotal = resolvedItems.sumOf { it.lineTotal }
         val due = (subtotal - intent.amountPaid).coerceAtLeast(0.0)
 
+        val matchedCust = customers.find { it.name.equals(intent.customerName, ignoreCase = true) }
+
         _confirmationState.value = ConfirmationState.TransactionConfirmation(
-            customerName = intent.customerName,
-            customerId = intent.customerId,
+            customerName = matchedCust?.name ?: intent.customerName,
+            customerId = matchedCust?.id ?: intent.customerId,
             items = resolvedItems,
             amountPaid = intent.amountPaid,
             subtotal = subtotal,
@@ -298,23 +461,35 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
         startCountdownTimer()
     }
 
-    private fun setupPriceUpdateConfirmation(intent: NluIntent.PriceUpdate) {
+    private fun setupPriceUpdateConfirmation(
+        intent: ParsedIntent.PriceUpdate,
+        products: List<ProductWithCurrentPrice>
+    ) {
+        val mappedUpdates = intent.updates.map { update ->
+            val matchedProd = products.find { it.product.name.equals(update.product, ignoreCase = true) }
+            update.copy(
+                productId = matchedProd?.product?.id,
+                oldPrice = matchedProd?.currentPrice,
+                unit = if (update.unit.isBlank()) matchedProd?.unit ?: "kg" else update.unit
+            )
+        }
+
         _confirmationState.value = ConfirmationState.PriceUpdateConfirmation(
-            updates = intent.updates,
+            updates = mappedUpdates,
             unresolvedFields = intent.unresolvedFields,
             rawTranscript = intent.rawTranscript
         )
         startCountdownTimer()
     }
 
-    private suspend fun setupPaymentConfirmation(intent: NluIntent.Payment) {
+    private suspend fun setupPaymentConfirmation(intent: ParsedIntent.Payment) {
         val customers = customersWithBalances.value
         val matched = customers.find { it.customer.name.equals(intent.customerName, ignoreCase = true) }
         val currentDue = matched?.totalDue ?: 0.0
         val remaining = (currentDue - intent.amount).coerceAtLeast(0.0)
 
         _confirmationState.value = ConfirmationState.PaymentConfirmation(
-            customerName = intent.customerName,
+            customerName = matched?.customer?.name ?: intent.customerName,
             customerId = matched?.customer?.id,
             amount = intent.amount,
             currentDueBalance = currentDue,
@@ -324,7 +499,7 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
         startCountdownTimer()
     }
 
-    private fun handleQueryIntent(intent: NluIntent.Query) {
+    private fun handleQueryIntent(intent: ParsedIntent.Query) {
         viewModelScope.launch {
             _currentScreen.value = AppScreen.QuerySearch
 
@@ -379,13 +554,13 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 QueryKind.GENERAL -> {
-                    _queryResultState.value = DynamicQueryResultState.NoResult("Try asking: \"What does John owe?\" or \"Today's sales\"")
+                    _queryResultState.value = DynamicQueryResultState.NoResult("Try asking: \"What does Ramesh owe?\" or \"Today's sales\"")
                 }
             }
         }
     }
 
-    private fun handleCorrectionIntent(intent: NluIntent.Correction) {
+    private fun handleCorrectionIntent(intent: ParsedIntent.Correction) {
         val lastTxId = _lastSavedTransactionId.value
         if (lastTxId != null) {
             viewModelScope.launch {
@@ -437,9 +612,11 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
         val current = _confirmationState.value
         if (current is ConfirmationState.TransactionConfirmation) {
             val matched = customersWithBalances.value.find { it.customer.name.equals(name, ignoreCase = true) }
+            val updatedUnresolved = current.unresolvedFields.filter { it != "customer_name" }
             _confirmationState.value = current.copy(
                 customerName = name,
-                customerId = matched?.customer?.id
+                customerId = matched?.customer?.id,
+                unresolvedFields = updatedUnresolved
             )
         }
     }
@@ -450,7 +627,7 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
             val items = current.items.toMutableList()
             if (index in items.indices) {
                 val old = items[index]
-                items[index] = old.copy(quantity = qty, unit = unit, resolvedPrice = price)
+                items[index] = old.copy(quantity = qty, unit = unit, resolvedPrice = price, productUnmatched = false)
                 val subtotal = items.sumOf { it.lineTotal }
                 val due = (subtotal - current.amountPaid).coerceAtLeast(0.0)
                 _confirmationState.value = current.copy(
@@ -489,7 +666,8 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
                 quantity = qty,
                 unit = unit,
                 resolvedPrice = price,
-                productId = matched?.product?.id
+                productId = matched?.product?.id,
+                productUnmatched = false
             )
             val items = current.items + newItem
             val subtotal = items.sumOf { it.lineTotal }
@@ -516,10 +694,15 @@ class LendyViewModel(application: Application) : AndroidViewModel(application) {
     fun confirmActiveTransaction() {
         val current = _confirmationState.value
         if (current is ConfirmationState.TransactionConfirmation) {
-            // Check hard block per FR15/FR25: every item must have a resolved price > 0
+            // Hard block per PRD FR15/FR25 & IMPLEMENTATION.md §6
             val unresolvedPriceItem = current.items.find { (it.resolvedPrice ?: 0.0) <= 0.0 }
             if (unresolvedPriceItem != null) {
                 showSnackbar("Please set a price for ${unresolvedPriceItem.product} before confirming.")
+                return
+            }
+
+            if (current.customerName.isBlank()) {
+                showSnackbar("Please provide customer name before confirming.")
                 return
             }
 

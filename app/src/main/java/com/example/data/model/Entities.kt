@@ -141,7 +141,7 @@ data class ProductWithCurrentPrice(
     val product: Product,
     val currentPrice: Double?,
     val unit: String,
-    val lastUpdated: Long?
+    val lastUpdated: Long? = null
 )
 
 data class ProductPriceHistoryItem(
